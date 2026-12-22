@@ -97,3 +97,12 @@ docs/data/
 
 .DS_Store
 *.bk
+
+# Required OPERA regression test fixtures
+!/tests/data/
+/tests/data/*
+!/tests/data/opera/
+/tests/data/opera/*
+!/tests/data/opera/test_VV.tif
+!/tests/data/opera/test_VH.tif
+!/tests/data/opera/test_rgb.tif
