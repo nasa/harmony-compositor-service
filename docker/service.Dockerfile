@@ -6,7 +6,7 @@ ENV SETUPTOOLS_SCM_PRETEND_VERSION=$SERVICE_VERSION
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-       gcc libnetcdf-dev \
+       gcc libnetcdf-dev libexpat1 \
     && pip3 install --no-cache-dir --upgrade pip cython uv \
     && apt-get purge -y --auto-remove gcc \
     && apt-get clean \

@@ -1,6 +1,12 @@
-# Examples
+# Compositor configuration examples
 
-`umm_var_compositor_related_url.json` is a documentation snippet showing the
-UMM-Var RelatedURL controlled-vocabulary values required for Compositor config
-discovery. Replace the placeholder URL with the approved hosted configuration
-URL before curation.
+Compositor recipes are packaged with the service and registered by collection
+in `config/collection_configs.json`.
+
+Current registered collection:
+
+- `C1259974840-ASF` / `OPERA_L2_RTC-S1_V1`
+  -> `opera_rtc_s1_dual_pol_compositor_config.json`
+
+Additional recipes, including MISR, can be registered after their processing
+behavior is validated.

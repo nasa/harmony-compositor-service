@@ -1,16 +1,44 @@
 # Test Results
 
-Validation performed for the structure-preserving MISR RGB update:
+Validation performed on December 21, 2026.
 
-- `PYTHONPATH=src pytest -q` -> **15 passed, 1 skipped**.
-- The skipped test is the grouped netCDF4 integration test because the artifact
-  environment does not provide the `netCDF4` Python package.
-- `python -m compileall -q src tests` passed.
-- `uv lock --check` passed.
-- Full `uv sync --extra dev --frozen` could not be completed in the artifact
-  environment because external package downloads were blocked by DNS/network
-  restrictions.
+## Local Unit Tests
 
-The Docker/runtime dependency list already includes `netCDF4`; the grouped
-structure-preservation test is intended to run in the normal project test image
-and local development environment.
+- Python 3.12, macOS ARM64
+- Total: 27 passed, 0 failed
+- Final execution time: 1.93 seconds
+
+## Docker Unit Tests
+
+- Python 3.12, Linux AMD64
+- Docker image build: Passed
+- Total: 27 passed, 0 failed
+- Execution time: 10.84 seconds
+
+## Code Quality
+
+- Dependency lock file validation: Passed
+- All applicable pre-commit checks: Passed
+- Ruff linting and formatting: Passed
+- Secret and private-key detection: Passed
+- Git whitespace validation: Passed
+
+## Harmony Regression Tests
+
+The deployed Compositor service passed the following
+regression tests in both Harmony SIT and UAT:
+
+- MISR DHR natural-color RGB compositing
+- OPERA RTC-S1 dual-polarization RGBA compositing
+
+Reference hash comparisons using earthdata-hashdiff passed.
+
+Regression test PR:
+https://github.com/nasa/harmony-regression-tests/pull/358
+
+The regression tests were approved and merged on December 21, 2026.
+
+## Configuration
+
+The updated runtime uses a collection-level configuration registry
+and no longer calls UMM-Var RelatedURL configuration discovery.

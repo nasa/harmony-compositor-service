@@ -1,54 +1,52 @@
 # Compositor configuration
 
-The first production recipe is MISR DHR natural color. Product-specific band
-labels remain in external JSON rather than Python source.
+Compositor uses checked-in JSON recipes selected by collection.
 
-## Metadata
+## Collection registry
 
-`metadata` identifies the recipe and schema. `config_type` must be `compositor`.
+`config/collection_configs.json` is the authoritative runtime mapping. Each
+entry contains:
 
-## Input
+- `concept_id`
+- `short_name`
+- `config`
 
-`input.variable` is the grouped netCDF path to the source variable, for example:
+Example:
 
-```text
-/Land_Parameter_Average/DHR
+```json
+{
+  "collections": [
+    {
+      "concept_id": "C1259974840-ASF",
+      "short_name": "OPERA_L2_RTC-S1_V1",
+      "config": "opera_rtc_s1_dual_pol_compositor_config.json"
+    }
+  ]
+}
 ```
 
-`band_dimension` identifies the source band dimension. `band_coordinate`
-identifies the coordinate whose labels are used to select channels. MISR bands
-are selected by labels such as `red_672nm`, not by hard-coded indices.
+The concept ID is preferred during lookup. Short name is used as a fallback.
 
-## Channels
+No UMM-Var RelatedURL is required.
 
-Each entry maps a logical output channel (`red`, `green`, or `blue`) to a
-source coordinate value.
+## OPERA RTC-S1 recipe
 
-## Processing
+The OPERA recipe is
+`config/opera_rtc_s1_dual_pol_compositor_config.json`.
 
-Configured nodata values are translated to NaN before clipping. The MISR recipe
-clips DHR to `[0, 1]`.
+It declares:
 
-## Output
+- raster-pair input
+- `_VV.tif` as co-polarization
+- `_VH.tif` as cross-polarization
+- square-root normalization ranges
+- RGBA channel mapping
+- NetCDF output variable and filename suffix
 
-Compositor preserves the input NetCDF hierarchy. `output.variable` must match
-`input.variable`, so the target variable is replaced at the same group/name.
-All unrelated groups, dimensions, variables, and attributes are copied forward.
+The Python adapter does not contain OPERA normalization ranges or channel
+assignments; those remain configuration-driven.
 
-The target variable receives a new three-element channel dimension rather than
-reusing or shrinking the source `Band` dimension. This is important because
-other variables in the granule may still use the original four-element MISR
-`Band` dimension.
+## Adding another collection
 
-`display_range` linearly maps the clipped science range into display-ready RGB
-values. For MISR DHR, `[0, 1]` maps to `[0, 255]`. The sample recipe keeps the
-output as `float32` with `-9999` fill so nodata remains distinct from valid black
-or white pixels.
-
-The expected replacement variable is therefore:
-
-```text
-/Land_Parameter_Average/DHR(Latitude, Longitude, rgb_band=3)
-```
-
-with channel order red, green, blue.
+Add its validated recipe under `config/`, then register the collection in
+`config/collection_configs.json`. No UMM-Var curation is needed.

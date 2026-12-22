@@ -1,5 +1,15 @@
 ## Unreleased
 
+- Replaced runtime UMM-Var RelatedURL configuration discovery with a checked-in
+  collection registry.
+- Registered OPERA RTC-S1 `C1259974840-ASF` for the dual-polarization recipe.
+- Made collection concept ID the preferred configuration key with short-name
+  fallback.
+- Kept OPERA science behavior in JSON configuration and removed the UMM-Var
+  fallback from the Harmony adapter.
+
+## Unreleased
+
 - Preserve the full input NetCDF hierarchy during composition.
 - Replace the configured target variable at its original grouped path instead of creating a root-level RGB variable.
 - Emit MISR DHR as a three-channel `rgb_band` composite while retaining the original `Band=4` dimension for unrelated variables.

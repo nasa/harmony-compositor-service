@@ -240,8 +240,7 @@ def _copy_group_preserving_structure(
                     f"'{band_dimension}'."
                 )
             output_dims = tuple(
-                channel_dimension if dim == band_dimension else dim
-                for dim in source_dims
+                channel_dimension if dim == band_dimension else dim for dim in source_dims
             )
 
             fill_value = config["output"]["fill_value"]
@@ -353,9 +352,10 @@ def compose_granule(
     replacement_data, replacement_metadata = _compose_target_data(input_path, config)
 
     try:
-        with netCDF4.Dataset(input_path, "r") as source, netCDF4.Dataset(
-            output_path, "w", format="NETCDF4"
-        ) as destination:
+        with (
+            netCDF4.Dataset(input_path, "r") as source,
+            netCDF4.Dataset(output_path, "w", format="NETCDF4") as destination,
+        ):
             _copy_group_preserving_structure(
                 source,
                 destination,

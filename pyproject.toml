@@ -24,6 +24,8 @@ dependencies = [
   "requests (>=2.32.0)",
   "jsonschema (>=4.23.0)",
   "earthaccess (>=0.14.0)",
+  "rasterio (>=1.4.0)",
+  "pyproj (>=3.6.0)",
   "pytest>=9.0.2"
 ]
 

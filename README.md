@@ -1,98 +1,58 @@
 # Harmony Compositor Service
 
-Configuration-driven Harmony service for composing multiple source bands into a
-single multi-channel output.  The initial implementation is intentionally
-focused on **MISR DHR natural color** and is designed to be locally validated
-with UAT data before additional products are introduced.
+Configuration-driven Harmony service for producing multi-channel browse
+intermediates.
 
-The repository follows the current Harmony Filtering Service conventions for
-project layout, external configuration discovery, JSON-schema validation,
-Docker packaging, GitHub workflows, and test organization.
+## Configuration model
 
-## Initial scope
+Runtime configuration is selected by collection. The authoritative mapping is:
 
-The first supported recipe reads:
+`config/collection_configs.json`
 
-`/Land_Parameter_Average/DHR`
+The service prefers the Harmony collection concept ID and can fall back to the
+collection short name. Recipes are checked into the image and validated against
+`config/config_schema.json`.
 
-and selects bands by their **Band coordinate labels**, not hard-coded numeric
-indices:
+**UMM-Var RelatedURL configuration is not used.**
 
-- red: `red_672nm`
-- green: `green_558nm`
-- blue: `blue_446nm`
+## Current OPERA RTC-S1 support
 
-The selected channels are clipped to `[0, 1]`, source `-9999` values are treated
-as nodata, and the values are display-scaled to `[0, 255]`. The output preserves
-the complete input granule hierarchy and replaces only
-`/Land_Parameter_Average/DHR` with a three-channel `rgb_band` composite ordered
-red, green, blue. The original MISR `Band=4` dimension is left intact for other
-variables that may still depend on it.
+Registered collection:
 
-## External configuration metadata
+- Concept ID: `C1259974840-ASF`
+- Short name: `OPERA_L2_RTC-S1_V1`
+- Recipe: `config/opera_rtc_s1_dual_pol_compositor_config.json`
 
-Compositor configuration is not mapped to collections in source code.  Harmony
-finds the externally hosted JSON configuration from the requested UMM-Var
-RelatedURL using exactly:
+The OPERA path:
 
-```text
-DistributionURL
-  > SERVICE CONFIGURATION
-    > COMPOSITOR CONFIGURATION
-```
+1. selects `_VV.tif` and `_VH.tif` from the Query CMR STAC item;
+2. converts power to amplitude with square root;
+3. normalizes VV using `0.14..0.52`;
+4. normalizes VH using `0.05..0.259`;
+5. creates RGBA as `[VV, VH, VV, valid(VV and VH)]`;
+6. writes a georeferenced `uint8` NetCDF with `rgba(rgba_band, y, x)`;
+7. stages the NetCDF for downstream Net2COG / HyBIG.
 
-This is deliberately separate from the Filtering Service metadata subtype:
-
-```text
-DistributionURL
-  > SERVICE CONFIGURATION
-    > FILTERING CONFIGURATION
-```
-
-The sample file intended for MISR configuration hosting is:
-
-`examples/misr_dhr_natural_color_compositor_config.json`
-
-The configuration is validated against `config/config_schema.json` before any
-science processing starts.  Invalid/missing configuration and missing
-variables/bands return explicit errors.
+The science values above are supplied by JSON configuration, not hard-coded in
+the adapter.
 
 ## Repository layout
 
 ```text
-harmony-compositor-service/
-├── config/
-│   ├── config_schema.json
-│   ├── misr_dhr_natural_color_compositor_config.json
-│   ├── settings.json
-│   └── settings_schema.json
-├── docker/
-│   ├── docker-entrypoint.sh
-│   ├── service.Dockerfile
-│   ├── service_version.txt
-│   └── tests.Dockerfile
-├── docs/
-│   └── misr_compositor_demo.ipynb
-├── scripts/
-│   └── run_local_misr.sh
-├── src/harmony_compositor_service/
-│   ├── adapter.py
-│   ├── adapter_utils.py
-│   ├── cli.py
-│   ├── config_utility.py
-│   ├── config_validator.py
-│   ├── core.py
-│   └── exceptions.py
-├── tests/
-├── utils/
-│   └── granule_downloader.py
-├── pyproject.toml
-└── README.md
+config/
+  collection_configs.json
+  config_schema.json
+  opera_rtc_s1_dual_pol_compositor_config.json
+  misr_dhr_natural_color_compositor_config.json
+src/harmony_compositor_service/
+  adapter.py
+  config_utility.py
+  core.py
+  raster_pair.py
+tests/
 ```
 
-## Development setup
-
-Python 3.12 and `uv` are used to match the Filtering Service baseline.
+## Development
 
 ```bash
 uv sync --extra dev
@@ -100,116 +60,15 @@ uv run pytest -m "not integration"
 uv run ruff check src tests
 ```
 
-## Local MISR test
+## Adding another collection
 
-Once a representative MISR UAT granule is available locally:
+After a product recipe is validated:
 
-```bash
-./scripts/run_local_misr.sh /path/to/MISR_UAT_granule.nc
-```
+1. add its JSON recipe under `config/`;
+2. add the collection concept ID, short name, and recipe filename to
+   `config/collection_configs.json`;
+3. add unit/integration tests.
 
-or run the CLI directly:
-
-```bash
-uv run python -m harmony_compositor_service.cli \
-  --input /path/to/MISR_UAT_granule.nc \
-  --config examples/misr_dhr_natural_color_compositor_config.json
-```
-
-Successful output is written to:
-
-```text
-data/out_data/<input-stem>_composited.nc
-```
-
-A useful verification command is:
-
-```python
-import xarray as xr
-
-ds = xr.open_dataset(
-    "data/out_data/<input-stem>_composited.nc",
-    group="Land_Parameter_Average",
-    engine="netcdf4",
-)
-print(ds["DHR"])
-print(ds["rgb_band"].values)
-```
-
-Expected DHR shape is `(Latitude, Longitude, rgb_band)` with `rgb_band=3` and channel order `['red', 'green', 'blue']`.
-
-## Harmony runtime flow
-
-1. Harmony invokes `CompositorAdapter` for an input STAC item.
-2. The adapter finds the data asset and downloads it using
-   `harmony-service-lib`.
-3. The requested source variable's UMM-Var RelatedURL is searched for
-   `COMPOSITOR CONFIGURATION`.
-4. The external JSON is downloaded and validated against the schema.
-5. The configured source variable and Band coordinate labels are validated.
-6. The configured channels are selected, clipped, and display-scaled.
-7. The full source NetCDF hierarchy is copied and only the configured target
-   variable is replaced at the same path with a three-channel RGB composite.
-8. The output is staged to Harmony and returned as the item's `data` asset.
-
-## Configuration design
-
-The implementation intentionally separates **generic capabilities** from
-**product recipes**.
-
-Generic service code handles:
-
-- remote configuration discovery and validation;
-- grouped netCDF variable paths;
-- coordinate-value band selection;
-- nodata handling;
-- clipping;
-- channel stacking and display scaling;
-- recursive NetCDF group/variable/attribute preservation;
-- target-variable replacement at the original grouped path;
-- CF/grid-mapping preservation;
-- Harmony download/stage behavior.
-
-The MISR JSON supplies product-specific information such as the DHR path, Band
-labels, clip range, channel order, and output naming.  This keeps MISR-specific
-band knowledge out of the Python processing code.
-
-## Docker
-
-Build the service image:
-
-```bash
-./bin/build-image
-```
-
-Build and run the unit-test image:
-
-```bash
-./bin/run-test
-```
-
-## Configuration hosting / UMM-Var curation
-
-Before a Harmony UAT test, host
-`misr_dhr_natural_color_compositor_config.json` at the approved configuration
-location and add that URL to the appropriate MISR UMM-Var RelatedURL using:
-
-```text
-URL Content Type: DistributionURL
-Type:             SERVICE CONFIGURATION
-Subtype:          COMPOSITOR CONFIGURATION
-```
-
-The service intentionally does not contain a fallback hard-coded configuration
-URL.  Missing curation should fail clearly rather than silently applying the
-wrong recipe.
-
-## Current limitations
-
-- Initial science support is MISR DHR natural-color composition only.
-- OPERA and NISAR are intentionally out of scope for this first implementation.
-- UAT credentials/test granules are not committed to the repository.
-- The MISR output contract is a preserved granule with
-  `/Land_Parameter_Average/DHR(Latitude, Longitude, rgb_band=3)`.
-- Net2Cog/HyBIG end-to-end behavior still requires local and Harmony UAT
-  validation with representative MISR granules.
+MISR remains available as a recipe in the repository but is not registered in
+the collection registry yet. It can be addressed after OPERA validation is
+complete.

@@ -1,133 +1,119 @@
-"""Discover and retrieve externally hosted Compositor configuration.
+"""Resolve checked-in Compositor configuration by Harmony collection.
 
-Compositor configuration is curated in UMM-Var as a RelatedURL using the
-controlled-vocabulary path::
-
-    DistributionURL > SERVICE CONFIGURATION > COMPOSITOR CONFIGURATION
-
-This mirrors the current Filtering Service pattern while intentionally using a
-separate subtype so each Harmony service can discover only its own metadata.
+Compositor recipes are packaged with the service and selected from a small
+collection registry.  Runtime configuration does not depend on UMM-Var
+RelatedURL metadata.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
-import requests
-
-from harmony_compositor_service.config_validator import validate_config
+from harmony_compositor_service.config_validator import load_and_validate_config
 from harmony_compositor_service.exceptions import ConfigurationError
 
-COMPOSITOR_URL_CONTENT_TYPE = "DistributionURL"
-COMPOSITOR_URL_TYPE = "SERVICE CONFIGURATION"
-COMPOSITOR_URL_SUBTYPE = "COMPOSITOR CONFIGURATION"
-DEFAULT_REQUEST_TIMEOUT_SECONDS = 10
+DEFAULT_REGISTRY_FILE = "collection_configs.json"
 
 
-def _field(obj: Any, name: str, default: Any = None) -> Any:
-    """Read a field from a Harmony message model or an ordinary dictionary."""
-    if isinstance(obj, dict):
-        return obj.get(name, default)
-    return getattr(obj, name, default)
-
-
-def _norm(value: Any) -> str:
-    """Normalize UMM controlled-vocabulary text for robust comparison."""
-    return str(value or "").strip().upper()
-
-
-def _is_compositor_config_related_url(related_url: Any) -> bool:
-    """Return ``True`` when a RelatedURL describes Compositor configuration."""
-    return (
-        _norm(_field(related_url, "urlContentType"))
-        == COMPOSITOR_URL_CONTENT_TYPE.upper()
-        and _norm(_field(related_url, "type")) == COMPOSITOR_URL_TYPE.upper()
-        and _norm(_field(related_url, "subtype"))
-        == COMPOSITOR_URL_SUBTYPE.upper()
-    )
-
-
-def _variable_name(variable: Any) -> str:
-    """Return a Harmony source variable name when one is present."""
-    return str(_field(variable, "name", "") or "")
-
-
-def get_compositor_config_url(
-    source: Any, requested_variable: str | None = None
-) -> str:
-    """Find a Compositor configuration URL in the Harmony source variables.
-
-    When ``requested_variable`` is supplied, its UMM-Var record is searched
-    first.  This matches the external-configuration pattern already used by the
-    Filtering Service and avoids embedding collection-to-config mappings in the
-    service code.
-    """
-    variables = _field(source, "variables", None)
-    if not variables:
-        raise ConfigurationError(
-            "No variables were provided in the Harmony source; cannot locate "
-            "a Compositor configuration RelatedURL."
-        )
-
-    variables = list(variables)
-    if requested_variable:
-        matching = [v for v in variables if _variable_name(v) == requested_variable]
-        if matching:
-            variables = matching + [v for v in variables if v not in matching]
-
-    for variable in variables:
-        for related_url in _field(variable, "relatedUrls", []) or []:
-            if _is_compositor_config_related_url(related_url):
-                url = _field(related_url, "url", "")
-                if url:
-                    return str(url)
-
-    raise ConfigurationError(
-        "No UMM-Var RelatedURL was found for DistributionURL > "
-        "SERVICE CONFIGURATION > COMPOSITOR CONFIGURATION."
-    )
-
-
-def get_remote_compositor_config(
-    url: str,
-    schema_file: str | Path,
-    timeout: int = DEFAULT_REQUEST_TIMEOUT_SECONDS,
-) -> dict[str, Any]:
-    """Download, parse, and schema-validate externally hosted configuration."""
+def _load_registry(registry_file: str | Path) -> dict[str, Any]:
+    """Load and minimally validate the collection-to-config registry."""
+    path = Path(registry_file)
     try:
-        response = requests.get(url, timeout=timeout)
-    except requests.RequestException as exc:
+        registry = json.loads(path.read_text())
+    except OSError as exc:
         raise ConfigurationError(
-            f"Failed to retrieve Compositor configuration at {url}: {exc}"
+            f"Unable to read Compositor collection registry {path}: {exc}"
+        ) from exc
+    except json.JSONDecodeError as exc:
+        raise ConfigurationError(
+            f"Compositor collection registry {path} is not valid JSON: {exc}"
         ) from exc
 
-    if not response.ok:
+    collections = registry.get("collections")
+    if not isinstance(collections, list):
         raise ConfigurationError(
-            f"Failed to retrieve Compositor configuration at {url}: "
-            f"HTTP {response.status_code}"
+            f"Compositor collection registry {path} must contain a 'collections' array."
         )
-
-    try:
-        config = response.json()
-    except ValueError as exc:
-        raise ConfigurationError(
-            f"Compositor configuration at {url} is not valid JSON: {exc}"
-        ) from exc
-
-    if not isinstance(config, dict):
-        raise ConfigurationError(
-            f"Compositor configuration at {url} must contain a JSON object."
-        )
-
-    return validate_config(config, schema_file)
+    return registry
 
 
-def get_compositor_config_from_source(
-    source: Any,
+def get_collection_config(
+    *,
+    collection_id: str | None,
+    collection_short_name: str | None,
+    config_dir: str | Path,
     schema_file: str | Path,
-    requested_variable: str | None = None,
+    registry_file: str | Path | None = None,
 ) -> tuple[dict[str, Any], str]:
-    """Discover and retrieve the Compositor configuration for a Harmony source."""
-    url = get_compositor_config_url(source, requested_variable=requested_variable)
-    return get_remote_compositor_config(url, schema_file), url
+    """Return the checked-in config registered for a Harmony collection.
+
+    ``concept_id`` is preferred because it uniquely identifies the collection.
+    ``short_name`` is retained as a practical fallback for local/testing
+    messages where the concept ID may not be available.
+    """
+    config_dir = Path(config_dir)
+    registry_path = (
+        Path(registry_file) if registry_file is not None else config_dir / DEFAULT_REGISTRY_FILE
+    )
+    registry = _load_registry(registry_path)
+
+    collection_id = str(collection_id or "")
+    collection_short_name = str(collection_short_name or "")
+
+    match = None
+    if collection_id:
+        match = next(
+            (
+                entry
+                for entry in registry["collections"]
+                if str(entry.get("concept_id", "")) == collection_id
+            ),
+            None,
+        )
+
+    if match is None and collection_short_name:
+        match = next(
+            (
+                entry
+                for entry in registry["collections"]
+                if str(entry.get("short_name", "")) == collection_short_name
+            ),
+            None,
+        )
+
+    if match is None:
+        identity = collection_id or collection_short_name or "<unknown>"
+        raise ConfigurationError(
+            f"No Compositor configuration is registered for collection '{identity}'."
+        )
+
+    config_name = match.get("config")
+    if not config_name:
+        raise ConfigurationError(
+            "Registered Compositor collection entry is missing its config filename."
+        )
+
+    config_path = config_dir / str(config_name)
+    if not config_path.is_file():
+        raise ConfigurationError(
+            f"Registered Compositor configuration does not exist: {config_path}"
+        )
+
+    return load_and_validate_config(config_path, schema_file), str(config_path)
+
+
+# Backward-compatible alias for callers/tests that used the earlier helper name.
+def get_local_collection_config(
+    collection_short_name: str,
+    config_dir: str | Path,
+    schema_file: str | Path,
+) -> tuple[dict[str, Any], str]:
+    """Return a checked-in config by collection short name."""
+    return get_collection_config(
+        collection_id=None,
+        collection_short_name=collection_short_name,
+        config_dir=config_dir,
+        schema_file=schema_file,
+    )

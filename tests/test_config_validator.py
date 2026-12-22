@@ -62,3 +62,13 @@ def test_channel_dimension_must_not_reuse_source_band_dimension(tmp_path):
     path.write_text(json.dumps(config), encoding="utf-8")
     with pytest.raises(ConfigurationError, match="use a new dimension name"):
         load_and_validate_config(path, SCHEMA)
+
+
+def test_sample_opera_config_is_valid():
+    opera_config = ROOT / "examples" / "opera_rtc_s1_dual_pol_compositor_config.json"
+    config = load_and_validate_config(opera_config, SCHEMA)
+    assert config["metadata"]["mission"] == "OPERA"
+    assert config["input"]["type"] == "raster_pair"
+    assert config["input"]["assets"]["co_pol"]["suffix"] == "_VV.tif"
+    assert config["input"]["assets"]["cross_pol"]["suffix"] == "_VH.tif"
+    assert config["output"]["channel_order"] == ["red", "green", "blue", "alpha"]

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-import xarray as xr
 
 from harmony_compositor_service.core import compose_granule
 
@@ -63,9 +62,7 @@ def test_grouped_misr_structure_is_preserved_and_dhr_is_replaced(tmp_path):
         band = group.createVariable("Band", str, ("Band",))
         lat[:] = [1.0, 0.0]
         lon[:] = [10.0, 11.0, 12.0]
-        band[:] = np.array(
-            ["blue_446nm", "green_558nm", "red_672nm", "nir_867nm"], dtype=object
-        )
+        band[:] = np.array(["blue_446nm", "green_558nm", "red_672nm", "nir_867nm"], dtype=object)
 
         crs = group.createVariable("crs", "i4")
         crs.setncattr("spatial_ref", "synthetic")
@@ -120,8 +117,8 @@ def test_grouped_misr_structure_is_preserved_and_dhr_is_replaced(tmp_path):
 
         np.testing.assert_allclose(dhr[:, :, 0], 153.0)  # red: 0.6 * 255
         np.testing.assert_allclose(dhr[:, :, 1], 102.0)  # green: 0.4 * 255
-        assert dhr[0, 0, 2] == pytest.approx(51.0)       # blue: 0.2 * 255
-        assert np.ma.is_masked(dhr[1, 2, 2])             # source blue nodata preserved
+        assert dhr[0, 0, 2] == pytest.approx(51.0)  # blue: 0.2 * 255
+        assert np.ma.is_masked(dhr[1, 2, 2])  # source blue nodata preserved
 
         rgb_band = group.variables["rgb_band"]
         np.testing.assert_array_equal(rgb_band[:], [1, 2, 3])

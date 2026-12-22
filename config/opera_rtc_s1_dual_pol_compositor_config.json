@@ -1,0 +1,70 @@
+{
+  "metadata": {
+    "mission": "OPERA",
+    "name": "OPERA RTC-S1 Dual-Polarization Browse",
+    "config_type": "compositor",
+    "schema_version": "1.3",
+    "description": "Dual-polarization VV/VH RGBA composite matching the existing OPERA RTC-S1 Browse pixel algorithm, emitted as NetCDF for downstream Net2COG.",
+    "collection_short_names": [
+      "OPERA_L2_RTC-S1_V1"
+    ],
+    "collection_concept_ids": [
+      "C1259974840-ASF"
+    ]
+  },
+  "input": {
+    "type": "raster_pair",
+    "assets": {
+      "co_pol": {
+        "polarization": "VV",
+        "suffix": "_VV.tif"
+      },
+      "cross_pol": {
+        "polarization": "VH",
+        "suffix": "_VH.tif"
+      }
+    }
+  },
+  "processing": {
+    "operation": "sqrt_normalize",
+    "co_pol_range": [
+      0.14,
+      0.52
+    ],
+    "cross_pol_range": [
+      0.05,
+      0.259
+    ]
+  },
+  "channels": [
+    {
+      "name": "red",
+      "source": "co_pol"
+    },
+    {
+      "name": "green",
+      "source": "cross_pol"
+    },
+    {
+      "name": "blue",
+      "source": "co_pol"
+    },
+    {
+      "name": "alpha",
+      "source": "valid_both"
+    }
+  ],
+  "output": {
+    "format": "application/x-netcdf",
+    "variable": "rgba",
+    "channel_dimension": "rgba_band",
+    "channel_order": [
+      "red",
+      "green",
+      "blue",
+      "alpha"
+    ],
+    "dtype": "uint8",
+    "suffix": "_rgba.nc"
+  }
+}
