@@ -1,0 +1,14 @@
+{
+  "collections": [
+    {
+      "concept_id": "C1259974840-ASF",
+      "short_name": "OPERA_L2_RTC-S1_V1",
+      "config": "opera_rtc_s1_dual_pol_compositor_config.json"
+    },
+    {
+      "concept_id": "C1262098108-LARC_CLOUD",
+      "short_name": "MIL3MLSN",
+      "config": "misr_dhr_natural_color_compositor_config.json"
+    }
+  ]
+}

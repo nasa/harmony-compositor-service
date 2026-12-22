@@ -1,0 +1,398 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "External Compositor Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "metadata",
+    "input",
+    "channels",
+    "processing",
+    "output"
+  ],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mission",
+        "name",
+        "config_type",
+        "schema_version"
+      ],
+      "properties": {
+        "mission": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "config_type": {
+          "type": "string",
+          "enum": [
+            "compositor"
+          ]
+        },
+        "schema_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "collection_short_names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "collection_concept_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "input": {
+      "type": "object"
+    },
+    "channels": {
+      "type": "array",
+      "minItems": 3
+    },
+    "processing": {
+      "type": "object"
+    },
+    "output": {
+      "type": "object"
+    }
+  },
+  "oneOf": [
+    {
+      "title": "NetCDF band-selection compositor",
+      "properties": {
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "variable",
+            "band_dimension"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "netcdf_band_select"
+              ]
+            },
+            "variable": {
+              "type": "string",
+              "minLength": 1
+            },
+            "band_dimension": {
+              "type": "string",
+              "minLength": 1
+            },
+            "band_coordinate": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "channels": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "select"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "select": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "processing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clip"
+          ],
+          "properties": {
+            "clip": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              }
+            },
+            "nodata_values": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "variable",
+            "preserve_structure",
+            "channel_dimension",
+            "channel_order",
+            "display_range",
+            "dtype",
+            "fill_value"
+          ],
+          "properties": {
+            "variable": {
+              "type": "string",
+              "minLength": 1
+            },
+            "preserve_structure": {
+              "type": "boolean",
+              "const": true
+            },
+            "channel_dimension": {
+              "type": "string",
+              "minLength": 1
+            },
+            "channel_order": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "display_range": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              }
+            },
+            "dtype": {
+              "type": "string",
+              "enum": [
+                "float32",
+                "float64"
+              ]
+            },
+            "fill_value": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "Raster-pair compositor",
+      "properties": {
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "assets"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "raster_pair"
+            },
+            "assets": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "co_pol",
+                "cross_pol"
+              ],
+              "properties": {
+                "co_pol": {
+                  "$ref": "#/definitions/rasterAsset"
+                },
+                "cross_pol": {
+                  "$ref": "#/definitions/rasterAsset"
+                }
+              }
+            }
+          }
+        },
+        "channels": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "source"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "co_pol",
+                  "cross_pol",
+                  "valid_both"
+                ]
+              }
+            }
+          }
+        },
+        "processing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "co_pol_range",
+            "cross_pol_range"
+          ],
+          "properties": {
+            "operation": {
+              "type": "string",
+              "const": "sqrt_normalize"
+            },
+            "co_pol_range": {
+              "$ref": "#/definitions/rangePair"
+            },
+            "cross_pol_range": {
+              "$ref": "#/definitions/rangePair"
+            }
+          }
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "format",
+            "variable",
+            "channel_dimension",
+            "channel_order",
+            "dtype",
+            "suffix"
+          ],
+          "properties": {
+            "format": {
+              "type": "string",
+              "const": "application/x-netcdf"
+            },
+            "variable": {
+              "type": "string",
+              "minLength": 1
+            },
+            "channel_dimension": {
+              "type": "string",
+              "minLength": 1
+            },
+            "channel_order": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "dtype": {
+              "type": "string",
+              "const": "uint8"
+            },
+            "suffix": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "rasterAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "polarization",
+        "suffix"
+      ],
+      "properties": {
+        "polarization": {
+          "type": "string",
+          "enum": [
+            "VV",
+            "VH"
+          ]
+        },
+        "suffix": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rangePair": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number"
+      }
+    }
+  }
+}
